@@ -1,0 +1,38 @@
+{
+  "name": "otto-run",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc --noEmit && vite build",
+    "start": "node --import tsx server/index.ts",
+    "test": "node --import tsx --test tests/*.test.ts",
+    "test:e2e": "node tests/e2e.mjs",
+    "dev": "npm run build && npm start",
+    "test:finish": "node tests/finish.mjs",
+    "test:audio": "node tests/audio.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@fontsource-variable/epilogue": "^6.0.0",
+    "express": "^5.1.0",
+    "qrcode": "^1.5.4",
+    "socket.io": "^4.8.1",
+    "socket.io-client": "^4.8.1",
+    "three": "^0.179.1"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.3",
+    "@types/node": "^22.15.0",
+    "@types/qrcode": "^1.5.5",
+    "@types/three": "^0.179.0",
+    "jsqr": "^1.4.0",
+    "playwright": "^1.55.0",
+    "prettier": "^3.10.3",
+    "tsx": "^4.20.5",
+    "typescript": "^5.9.2",
+    "vite": "^7.1.2"
+  }
+}
