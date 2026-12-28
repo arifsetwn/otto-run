@@ -23,6 +23,12 @@ export function makeServer() {
   const ip = Object.values(networkInterfaces())
     .flat()
     .find((n) => n?.family === "IPv4" && !n.internal)?.address;
+  app.get("/health", (_, res) => {
+    res
+      .set("Cache-Control", "no-store")
+      .status(existsSync("dist/index.html") ? 200 : 503)
+      .json({ service: "otto-run" });
+  });
   app.use(express.static("dist"));
   app.get(["/game", "/controller"], (_, res) =>
     res.sendFile("index.html", { root: "dist" }),

@@ -8,6 +8,10 @@ Otto Run adalah game platformer 2.5D untuk satu pemain. Buka permainan di laptop
 
 **Target ronde** — Tempuh 300 meter dalam waktu kurang dari 90 detik. Saat finis, Otto harus masih memiliki setidaknya satu hati dan berjarak paling jauh 3 meter dari Cicit.
 
+## Deploy ke Dokploy
+
+Ikuti [panduan deploy Otto Run](DOKPLOY.md). Gunakan **Application** dengan [Dockerfile](Dockerfile), port internal `3080`, satu replika, dan domain HTTPS pada path `/`. Status aplikasi dapat diperiksa melalui `/health`.
+
 ## Mulai bermain
 
 Siapkan Git, Node.js 22 atau lebih baru, npm, dan browser dengan WebGL2.

@@ -10,7 +10,8 @@
     "test:e2e": "node tests/e2e.mjs",
     "dev": "npm run build && npm start",
     "test:finish": "node tests/finish.mjs",
-    "test:audio": "node tests/audio.mjs"
+    "test:audio": "node tests/audio.mjs",
+    "build:server": "tsc server/index.ts --outDir backend --module NodeNext --target ES2022 --strict --skipLibCheck"
   },
   "engines": {
     "node": ">=22"
