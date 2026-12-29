@@ -331,8 +331,7 @@ i {
 #time {
   color: white;
 }
-#cue,
-#lesson {
+#cue {
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
@@ -348,18 +347,6 @@ i {
   font-size: clamp(20px, 3.5vw, 55px);
   font-weight: 900;
   pointer-events: none;
-}
-#lesson {
-  bottom: 2%;
-  width: max-content;
-  max-width: 96%;
-  line-height: 1.5;
-  font-size: clamp(12px, 1.35vw, 22px);
-}
-#lesson button {
-  margin-left: 1em;
-  padding: 0.55em 1em;
-  min-height: 0;
 }
 #details {
   white-space: pre-line;
@@ -514,4 +501,230 @@ i {
 #mixer output {
   text-align: right;
   font-variant-numeric: tabular-nums;
+}
+
+#commands {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin: 1em 0;
+}
+#remote.gold {
+  flex: 1;
+  min-height: 62px;
+  font-size: 1.16em;
+}
+#commands button {
+  min-height: 46px;
+}
+#commands:has(#remote[data-action="pause"]) {
+  margin: 0.45em 0;
+}
+#remote[data-action="pause"] {
+  padding: 0.5em 1.6em;
+}
+.phone button {
+  min-height: 44px;
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .phone .pad:has(#keys:not([hidden])) {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+  }
+  .phone .pad:has(#keys:not([hidden])) #options {
+    grid-column: 1/-1;
+  }
+  .phone .pad:has(#keys:not([hidden])) #msg {
+    display: none;
+  }
+  .phone #live {
+    margin: 0.35em auto;
+  }
+  .phone #commands {
+    margin: 0.3em 0;
+  }
+  .phone .keys button {
+    height: clamp(70px, 24dvh, 115px);
+  }
+}
+#openMap {
+  position: absolute;
+  top: 3%;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #ffdb62;
+  color: #192c55;
+  border: 3px solid #182848;
+  padding: 0.8em;
+  z-index: 3;
+  box-shadow: 0 4px #142549;
+  white-space: nowrap;
+}
+#map {
+  width: min(930px, 94vw, 127vh);
+  background: #fff7da;
+  color: #182848;
+  border: 4px solid #162c54;
+  border-radius: 24px;
+  text-align: center;
+  padding: 1rem;
+  font-size: clamp(13px, 1.5vw, 22px);
+}
+#map::backdrop {
+  background: #0b2448ab;
+}
+#map h2 {
+  margin: 0 0 0.5em;
+}
+.landscape {
+  position: relative;
+  background: url(/peta.svg) center/100% 100%;
+  aspect-ratio: 960/460;
+  border-radius: 16px;
+}
+.stop {
+  padding: 0.65em 0.7em;
+  display: flex;
+  align-items: center;
+  gap: 0.65em;
+  justify-content: center;
+  background: #213b61;
+  line-height: 1.25;
+}
+.stop[aria-pressed="true"] {
+  background: #ffe18a;
+  color: #17294c;
+  box-shadow: 0 0 0 3px #f49b21;
+}
+.stop:disabled {
+  background: #465569;
+  color: #e3e8ed;
+  cursor: default;
+}
+.stop span {
+  border-radius: 50%;
+  background: #fff4d7;
+  color: #1f3554;
+  min-width: 1.6em;
+  line-height: 1.6;
+}
+.stop b {
+  display: block;
+  color: #ffd04d;
+}
+.stop[aria-pressed="true"] b {
+  color: #994719;
+}
+.landscape .stop {
+  position: absolute;
+  top: 59%;
+  left: 6%;
+  width: 35%;
+  flex-wrap: wrap;
+  box-shadow: 0 5px #142441;
+  gap: 0.25em;
+}
+.landscape .stop + button {
+  left: 59%;
+  top: 47%;
+}
+.landscape .stop b {
+  width: 100%;
+}
+#levels {
+  display: grid;
+  gap: 0.55em;
+  margin: 1em 0;
+}
+#levels .stop {
+  font-size: 0.9em;
+  justify-content: flex-start;
+  text-align: left;
+}
+#levels b {
+  margin-left: auto;
+  white-space: nowrap;
+}
+#power {
+  color: #76ffe7;
+}
+#next {
+  background: #116658;
+  margin: 4px 0;
+}
+#film.market .meal {
+  height: 31%;
+}
+#film.market .buddy {
+  height: 30%;
+  width: 18%;
+  left: 57%;
+  animation: snatch 5s both;
+  transform: translate(-60%, -25%);
+}
+#film.market .buddy + .buddy {
+  transform: translate(-90%, 5%);
+}
+#film:not(.market.steal) .buddy {
+  display: none;
+}
+@media (max-aspect-ratio: 1/1) {
+  #openMap {
+    top: 10%;
+    font-size: 0.9em;
+  }
+  .landscape {
+    aspect-ratio: 1.4;
+  }
+  .landscape .stop {
+    font-size: 11px;
+    width: 44%;
+    left: 3%;
+  }
+  .landscape .stop + button {
+    left: 53%;
+  }
+}
+@media (max-height: 520px) {
+  #levels {
+    grid-template-columns: 1fr 1fr;
+  }
+  #levels .stop {
+    font-size: 0.8em;
+  }
+  #map {
+    width: min(86vw, 100vh);
+    padding: 0.4em;
+  }
+  #map p {
+    margin: 0.4em 0;
+  }
+}
+.landscape .stop {
+  top: 54%;
+  font-size: clamp(10px, 1.45vw, 18px);
+  padding: 0.5em 0.32em;
+}
+.landscape .stop + button {
+  top: 46%;
+}
+#goal {
+  line-height: 1.45;
+}
+@media (max-height: 520px) {
+  #map {
+    width: min(90vw, 112vh);
+  }
+  #map .stop {
+    font-size: 11px;
+  }
+}
+@media (max-width: 470px) {
+  .landscape .stop {
+    font-size: 10px;
+  }
+  #map {
+    padding: 8px;
+  }
 }

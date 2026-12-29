@@ -1,4 +1,4 @@
-import { Run, tracks, dt } from "./physics";
+import { Run, tracks, markets, marketObstacle, dt } from "./physics";
 export const reasons = {
   win: "Ikan kembali!",
   gap: "Cicit lolos!",
@@ -17,19 +17,29 @@ export class Mission extends Run {
   best = 0;
   hearts = 3;
   gap = 18;
-  ticks = 0;
+  bonuses = new Set<number>();
+  gold = 0;
   idle = 0;
   recovery = 0;
   immune = 0;
   taken = new Set<number>();
   result?: Outcome;
-  constructor(seed = 0) {
-    super(tracks[seed]);
+  constructor(
+    seed = 0,
+    readonly level = 1,
+  ) {
+    super((level === 2 ? markets : tracks)[seed]);
+  }
+  get stars() {
+    if (this.result !== "win") return 0;
+    if (this.hearts === 3 && this.taken.size >= 12) return 3;
+    return this.hearts >= 2 ? 2 : 1;
   }
   get score() {
     return (
       2 * Math.floor(this.best) +
       100 * this.taken.size +
+      this.gold * 500 +
       (this.result === "win" ? 1000 : 0)
     );
   }
@@ -58,6 +68,7 @@ export class Mission extends Run {
     this.advanceClock(1);
     if (this.result) return;
     if (this.immune) this.immune--;
+    if (this.boost) this.boost--;
     if (this.recovery) {
       this.recovery--;
       return;
@@ -79,10 +90,45 @@ export class Mission extends Run {
         this.taken.add(i);
         this.shift(-2);
       });
-    const hit = this.track.hazards.some(
-      (x) => Math.abs(this.x - x) < 0.48 && this.y < 0.32 && this.y > -0.8,
-    );
-    if ((fell || hit) && !this.immune) {
+    let marketHit = false;
+    if (this.track.market && !fell) {
+      this.track.items.forEach(({ x, y, kind }, i) => {
+        if (
+          this.bonuses.has(i) ||
+          Math.abs(this.x - x) > 0.68 ||
+          Math.abs(this.y + 0.5 - y) > 0.72
+        )
+          return;
+        this.bonuses.add(i);
+        if (kind === "gold") this.gold++;
+        else this.boost = 300;
+      });
+      const i = Math.floor(this.x / 30);
+      const hazard = marketObstacle(i, this.ticks / 60);
+      marketHit =
+        i < 8 &&
+        Math.abs(hazard.x - this.x) < 0.58 &&
+        Math.abs(hazard.y - this.y - 0.42) < 0.66;
+      if (i < 4) {
+        const cart = this.platforms[i * 3 + 2];
+        if (
+          this.x > cart.a - 0.22 &&
+          this.x < cart.b + 0.22 &&
+          this.y < cart.y - 0.08
+        )
+          marketHit = true;
+      }
+    }
+    const hit =
+      marketHit ||
+      this.track.hazards.some(
+        (x) => Math.abs(this.x - x) < 0.48 && this.y < 0.32 && this.y > -0.8,
+      );
+    if (fell && this.boost) {
+      this.idle = 0;
+      return;
+    }
+    if ((fell || hit) && !this.immune && !this.boost) {
       this.hearts--;
       this.shift(6);
       this.idle = 0;
@@ -95,6 +141,7 @@ export class Mission extends Run {
       }
     } else if (this.best > prev) this.idle = 0;
     else if (++this.idle > 30) this.shift(0.4 * dt);
-    if (this.x >= 300) this.result = this.gap <= 3 + 1e-9 ? "win" : "gap";
+    if (this.x >= this.limit)
+      this.result = this.gap <= 3 + 1e-9 ? "win" : "gap";
   }
 }

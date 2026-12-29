@@ -118,6 +118,27 @@ export function makeServer() {
       r.ready = ok;
       io.to(r.host).emit("player:ready", ok);
     });
+    socket.on("player:menu", (action) => {
+      const r = rooms.get(code);
+      if (
+        r?.phone !== socket.id ||
+        !r.ready ||
+        !limit("menu", 6) ||
+        ![
+          "level1",
+          "level2",
+          "next",
+          "start",
+          "skip",
+          "pause",
+          "resume",
+          "retry",
+          "home",
+        ].includes(action)
+      )
+        return;
+      io.to(r.host).emit("player:menu", action);
+    });
     socket.on("player:heartbeat", () => {
       const r = rooms.get(code);
       if (r?.phone === socket.id && limit("heartbeat", 16))
@@ -139,10 +160,17 @@ export function makeServer() {
       )
         return;
       io.to(r.phone).emit("game:state", {
+        level: p.level === 2 ? 2 : 1,
+        stars: [0, 1].map((i) =>
+          [1, 2, 3].includes(p.stars?.[i]) ? p.stars[i] : 0,
+        ),
+        next: p.next === true,
+        boost: Number.isInteger(p.boost) ? p.boost : 0,
         hearts: p.hearts,
         gap: p.gap,
         score: p.score,
         remaining: p.remaining,
+        screen: String(p.screen).slice(0, 12),
         phase: String(p.phase).slice(0, 40),
       });
     });

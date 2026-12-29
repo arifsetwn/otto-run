@@ -62,10 +62,27 @@ try {
   const press = (id) =>
     host.evaluate((id) => document.getElementById(id).click(), id);
   const tick = (ms) => host.evaluate((ms) => window.advance(ms), ms);
+  await host.screenshot({ path: ".cache/level-lobby.png" });
+  await press("openMap");
+  assert.ok(await host.isDisabled('[data-level="2"]'));
+  await host.screenshot({ path: ".cache/map.png" });
+  await press("closeMap");
+  await phone.waitForSelector('#levels [data-level="2"]');
+  assert.ok(await phone.isDisabled('#levels [data-level="2"]'));
   for (const touch of [false, true]) {
-    await press(touch ? "phone" : "keyboard");
-    await press("resume");
-    await press("go");
+    if (touch) {
+      await phone.click('#remote[data-action="start"]');
+      await phone.click('#remote[data-action="skip"]');
+      await host.waitForFunction(
+        () => document.querySelector("#dialog").hidden,
+        null,
+        { polling: 50 },
+      );
+    } else {
+      await press("keyboard");
+      await tick(5001);
+    }
+
     await tick(3001);
     if (touch) {
       await phone.waitForTimeout(150);
@@ -109,7 +126,14 @@ try {
     assert.match(message, /300 m/);
     await host.waitForTimeout(1550);
     await host.screenshot({ path: ".cache/win.png" });
-    await press("resume");
+    if (touch) {
+      await phone.click('#remote[data-action="retry"]');
+      await host.waitForFunction(
+        () => document.querySelector("#dialog").hidden,
+        null,
+        { polling: 50 },
+      );
+    } else await press("resume");
     assert.match(await host.innerText("#score"), /^0 poin/);
     await tick(3001);
     if (touch) {
@@ -125,6 +149,79 @@ try {
     await host.screenshot({ path: ".cache/lose.png" });
     await press("home");
   }
+  await phone.click("#touch");
+  await phone.click('#levels [data-level="2"]');
+  await host.waitForFunction(
+    () => document.querySelector("#openMap").textContent.includes("Kekacauan"),
+    null,
+    { polling: 100 },
+  );
+  await phone.waitForTimeout(300);
+  await phone.screenshot({ path: ".cache/levels-phone.png" });
+  await phone.click('#remote[data-action="start"]');
+  await host.waitForFunction(
+    () => document.querySelector("#film").classList.contains("market"),
+    null,
+    { polling: 100 },
+  );
+  await phone.click('#remote[data-action="skip"]');
+  await host.waitForFunction(
+    () => document.querySelector("#dialog").hidden,
+    null,
+    { polling: 100 },
+  );
+  await tick(3001);
+  await phone.waitForTimeout(200);
+  await tick(30);
+  assert.match(await host.innerText("#meters"), /360 m/);
+  await host.screenshot({ path: ".cache/pasar.png" });
+  await phone.click('#remote[data-action="pause"]');
+  await phone.click("#lobbyBtn");
+  await host.waitForFunction(
+    () => !document.querySelector("#lobby").hidden,
+    null,
+    { polling: 100 },
+  );
+  await host.reload();
+  await host.waitForFunction(() => document.querySelector("#openMap"), null, {
+    polling: 100,
+  });
+  await press("openMap");
+  assert.ok(await host.isEnabled('[data-level="2"]'));
+  await host.evaluate(() => document.querySelector('[data-level="2"]').click());
+  await press("keyboard");
+  await tick(5001);
+  await tick(3001);
+  await host.keyboard.down("d");
+  let nextShot = 0;
+  for (let frame = 0; frame < 1500; frame++) {
+    const status = await host.evaluate(() => {
+      const x = +document.querySelector("#meters").dataset.position,
+        d = x % 30,
+        k = Math.floor(x / 30),
+        lip = 20 + (k % 3) * 0.35;
+      if (
+        (d >= 5.05 && d < 6.2) ||
+        (k < 8 && ((d >= 11.35 && d < 13.9) || (d >= lip - 1.25 && d < lip)))
+      ) {
+        window.dispatchEvent(new KeyboardEvent("keydown", { code: "Space" }));
+        window.dispatchEvent(new KeyboardEvent("keyup", { code: "Space" }));
+      }
+      window.advance(50);
+      return { x, finished: !document.querySelector("#dialog").hidden };
+    });
+    if (status.x > [7, 128, 254][nextShot]) {
+      await host.screenshot({ path: ".cache/market-" + nextShot + ".png" });
+      nextShot++;
+    }
+    if (status.finished) break;
+  }
+  await host.keyboard.up("d");
+  const marketResult = await host.innerText("#details");
+  console.log(marketResult);
+  assert.equal(await host.innerText("#reason"), "Ikan kembali!");
+  assert.match(marketResult, /360 m/);
+  assert.match(marketResult, /★★★/);
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();

@@ -9,7 +9,8 @@ import {
   SRGBColorSpace,
   TextureLoader,
 } from "three";
-import { zone, tracks } from "./physics";
+import { marketBackdrop, icon } from "./marketArt";
+import { marketObstacle, tracks } from "./physics";
 import { Mission } from "./mission";
 export function scene(root: HTMLElement) {
   const world = new Scene(),
@@ -72,6 +73,7 @@ export function scene(root: HTMLElement) {
         c.fillStyle = color;
         c.fillRect(x, y, w, h);
       }
+      if (z >= 3) return marketBackdrop(c, z - 3);
       if (z === 0) {
         box(0, 0, 1200, 720, "#ffdfa6");
         c.clearRect(160, 95, 880, 450);
@@ -152,7 +154,7 @@ export function scene(root: HTMLElement) {
     c.fillStyle = "#ffc33c";
     c.fillRect(14, 92, 68, 10);
   });
-  rect(
+  const door = rect(
     301,
     1.25,
     -0.4,
@@ -176,18 +178,118 @@ export function scene(root: HTMLElement) {
   const warnings = tracks[0].hazards.map(() =>
     rect(0, 0.55, 0.3, 0.84, 1.12, danger),
   );
+  const graphic = (kind: string) => paint(kind, 128, 128, (c) => icon(c, kind));
+  const basket = sprite("basket"),
+    singleFish = fish.material;
+  const glow = rect(0, 0, 0.55, 2.4, 2.4, graphic("glow"));
+  const sillyFish = rect(0, 0, 1.2, 0.8, 0.4, singleFish);
+  const hat = rect(0, 0, 1.1, 1.45, 0.98, basket);
+  const extras: Mesh[] = [];
+  const props = (
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    h: number,
+    kind: string,
+  ) => {
+    const m = rect(x, y, z, w, h, graphic(kind));
+    extras.push(m);
+    return m;
+  };
+  const alarms = Array.from({ length: 8 }, () =>
+    props(0, 0, 0.6, 0.52, 0.52, "warning"),
+  );
+  const obstacles = Array.from({ length: 8 }, (_, i) => {
+    const m = props(0, 0, 0.5, 0.83, 0.83, "melon");
+    if (i >= 4) {
+      m.material = graphic("flyingFish");
+      m.scale.set(1.02, 0.81, 1);
+    }
+    return m;
+  });
+  const performers = Array.from({ length: 4 }, (_, i) => ({
+    hen: props(i * 30 + 4, 0.4, 0.1, 0.78, 0.78, "hen"),
+    vendor: props(i * 30 + 12, 1, -0.55, 1.65, 1.65, "merchant"),
+    peel: props(i * 30 + 16, 0.27, 0.09, 0.72, 0.65, "peel"),
+    tarp: props(240 + i * 30 + 18.4, 0.37, 0.15, 2.8, 0.74, "tarp"),
+  }));
+  const collectibles = Array.from({ length: 9 }, () => ({
+    art: props(0, 0, 0.58, 1, 1, "sardine"),
+    halo: props(0, 0, 0.3, 1.7, 1.7, "glow"),
+  }));
   let seed = -1;
+  const moving: { index: number; mesh: Mesh }[] = [];
+
   const tiles: Mesh[] = [];
   function loadTrack(track: (typeof tracks)[number]) {
     for (const m of tiles) world.remove(m);
     tiles.length = 0;
-    seed = track.seed;
-    warnings.forEach((m, i) => (m.position.x = track.hazards[i]));
-    for (const s of track.surfaces) {
-      const z = zone(s.a),
+    moving.length = 0;
+    seed = track.seed + (track.market ? 4 : 0);
+    door.position.x = track.length + 1;
+    extras.forEach((m) => (m.visible = track.market));
+    fish.material = track.market ? basket : singleFish;
+    fish.scale.y = track.market ? 0.78 : 0.54;
+    if (track.market)
+      track.items.forEach(({ x, y, kind }, i) => {
+        const { art, halo } = collectibles[i];
+        art.material = kind === "gold" ? singleFish : graphic("sardine");
+        art.scale.set(
+          kind === "gold" ? 1.28 : 0.83,
+          kind === "gold" ? 0.64 : 0.9,
+          1,
+        );
+        art.position.set(x, y, 0.58);
+        halo.position.set(x, y, 0.3);
+      });
+    warnings.forEach((m, i) => {
+      m.visible = !track.market;
+      m.position.x = track.hazards[i] ?? 0;
+    });
+    for (const [index, s] of track.surfaces.entries()) {
+      const z = Math.min(2, Math.floor(s.a / (track.length / 3))),
         left = s.a === 0 ? -2 : s.a,
         width = s.b - left,
         height = s.kind === "floor" ? 4 : s.kind === "shelf" ? 0.24 : s.y;
+      if (track.market && s.kind === "shelf") {
+        const cart = z === 0;
+        const m = rect(
+          (s.a + s.b) / 2,
+          cart ? s.y / 2 : s.y - 0.12,
+          0.1,
+          width,
+          cart ? s.y : 0.24,
+          cart
+            ? graphic("cart")
+            : paint("board", 200, 20, (c) => {
+                c.fillStyle = "#81362a";
+                c.fillRect(0, 0, 200, 20);
+                c.fillStyle = "#ffcf66";
+                c.fillRect(0, 0, 200, 9);
+              }),
+        );
+        tiles.push(m);
+        moving.push({ index, mesh: m });
+        continue;
+      }
+      if (track.market && z === 1 && s.kind === "floor" && s.a % 30 === 0) {
+        tiles.push(
+          rect(
+            s.a + 14.5,
+            0.03,
+            0.05,
+            9,
+            0.18,
+            paint("ice", 320, 12, (c) => {
+              c.fillStyle = "#31c2f1";
+              c.fillRect(0, 0, 320, 12);
+              c.fillStyle = "white";
+              for (let i = 0; i < 320; i += 50) c.fillRect(i, 2, 28, 4);
+            }),
+          ),
+        );
+      }
       const mat = paint(
         [z, width, height].join(","),
         Math.round(width * 64),
@@ -201,7 +303,19 @@ export function scene(root: HTMLElement) {
           for (let y = 8; y < H; y += z === 2 ? 24 : 43)
             for (let x = 4; x < W; x += z === 2 ? 37 : 94)
               c.fillRect(x, y, z === 2 ? 34 : 90, z === 2 ? 20 : 39);
-          if (s.kind === "step" && z !== 2) {
+          if (track.market && z === 1 && s.kind === "step") {
+            c.fillStyle = "#276786";
+            c.fillRect(0, 0, W, H);
+            c.fillStyle = "#75c5d4";
+            c.fillRect(5, 6, W - 10, H - 12);
+            c.fillStyle = "#defaff";
+            c.fillRect(0, 8, W, 6);
+            c.strokeStyle = "#184765";
+            c.lineWidth = 5;
+            c.beginPath();
+            c.arc(W / 2, 6, H * 0.6, 0, Math.PI);
+            c.stroke();
+          } else if (s.kind === "step" && z !== 2) {
             c.fillStyle = "#c77536";
             c.fillRect(4, 4, W - 8, H - 8);
             c.strokeStyle = "#f2b965";
@@ -251,7 +365,8 @@ export function scene(root: HTMLElement) {
   cam.position.set(5, 3, 10);
   return {
     render(run: Mission, delta: number) {
-      if (seed !== run.track.seed) loadTrack(run.track);
+      if (seed !== run.track.seed + (run.track.market ? 4 : 0))
+        loadTrack(run.track);
       const t = run.ticks / 60;
       stars.forEach((m, i) => {
         const p = run.track.crumbs[i];
@@ -259,10 +374,60 @@ export function scene(root: HTMLElement) {
         m.position.set(p.x, p.y + 0.07 * Math.sin(5 * t + i), 0.4);
         m.rotation.z = 0.2 * Math.sin(t * 4);
       });
-      const x = Math.min(300.6, run.x + Math.max(1.55, run.gap * 0.88));
+      const x = Math.min(
+        run.limit + 0.6,
+        run.x + Math.max(1.55, run.gap * 0.88),
+      );
       let y = 0;
-      for (const s of run.track.surfaces) {
-        if (s.kind === "step" && x > s.a - 1.3 && x < s.b + 1.3)
+      glow.visible = run.boost > 0;
+      glow.position.set(run.x, run.y + 0.6, 0.55);
+      sillyFish.visible = hat.visible = false;
+
+      let slip = 0;
+      if (run.track.market) {
+        moving.forEach(({ index, mesh }) => {
+          const p = run.platforms[index];
+          mesh.position.x = (p.a + p.b) / 2;
+        });
+        obstacles.forEach((m, i) => {
+          const p = marketObstacle(i, t);
+          alarms[i].position.set(p.x, p.y + 0.8, 0.6);
+          m.position.set(p.x, p.y, 0.5);
+          m.rotation.z = i < 4 ? -p.x * 2 : 0.5 * Math.cos(3 * t + i);
+        });
+        collectibles.forEach(({ art, halo }, i) => {
+          art.visible = halo.visible = !run.bonuses.has(i);
+          art.position.y = halo.position.y + 0.06 * Math.sin(4 * t + i);
+        });
+        performers.forEach(({ hen, vendor }, i) => {
+          const a = i * 30,
+            panic = Math.max(0, Math.min(1, (run.x - a - 1) / 6));
+          hen.position.set(
+            a + 4 + panic * 6,
+            0.4 + Math.abs(Math.sin(15 * panic)) * 0.9,
+            0.1,
+          );
+          hen.rotation.z = 0.3 * Math.sin(17 * panic);
+          const surprise = Math.max(0, 1 - Math.abs(run.x - a - 10) / 3);
+          vendor.position.y = 1.2 + surprise * 1.9;
+          vendor.rotation.z = -0.32 * surprise;
+        });
+        if (x < 120) slip = Math.max(0, 1 - Math.abs((x % 30) - 16) / 1.4);
+        if (run.area === 1 && run.x % 30 > 23 && run.x % 30 < 26) {
+          hat.visible = true;
+          hat.position.set(run.x, run.y + 0.33, 1.1);
+        }
+        if (run.area === 1 && run.x % 30 >= 26) {
+          sillyFish.visible = true;
+          sillyFish.position.set(run.x + 0.32 * run.face, run.y + 1.08, 1.2);
+        }
+      }
+      for (const s of run.platforms) {
+        if (
+          (s.kind === "step" || (run.track.market && s.kind === "shelf")) &&
+          x > s.a - 1.3 &&
+          x < s.b + 1.3
+        )
           y = s.y * Math.min(1, (x - s.a + 1.3) / 1.3, (s.b + 1.3 - x) / 1.3);
       }
       for (const [a, b] of run.track.gaps)
@@ -270,6 +435,8 @@ export function scene(root: HTMLElement) {
           y = 1.3 * Math.sin((Math.PI * (x - a + 1)) / (b - a + 2));
       mouse.position.set(x, y + 0.49 + 0.1 * Math.abs(Math.sin(t * 13)), 0.7);
       mouse.rotation.z = 0.075 * Math.sin(t * 13);
+      mouse.rotation.z += slip * 1.5;
+      mouse.position.y += slip * 0.4;
       fish.position.set(x + 0.61, mouse.position.y - 0.24, 0.8);
       fish.rotation.z = -mouse.rotation.z;
       cat.visible = !run.immune || Math.floor(run.immune / 5) % 2 === 0;
@@ -291,7 +458,7 @@ export function scene(root: HTMLElement) {
       cam.position.x += (run.x + w * 0.18 - cam.position.x) * follow;
       cam.position.x = Math.max(
         w / 2 - 1.2,
-        Math.min(305 - w / 2, cam.position.x),
+        Math.min(run.limit + 5 - w / 2, cam.position.x),
       );
       cam.position.y +=
         (h * 0.25 + Math.max(0, run.y) * 0.32 - cam.position.y) * follow;
@@ -299,7 +466,7 @@ export function scene(root: HTMLElement) {
       layers.forEach((m, i) => {
         const x = (start + i) * 16 + 8;
         m.position.set(x + cam.position.x * 0.25, 4.8, -2);
-        m.material = decor(zone(x / 0.75));
+        m.material = decor(run.areaAt(x / 0.75) + (run.track.market ? 3 : 0));
       });
       renderer.render(world, cam);
     },

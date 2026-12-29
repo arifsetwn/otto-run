@@ -17,6 +17,11 @@ try {
   ctx.setDefaultTimeout(7000);
   ctx.on("weberror", (e) => errors.push(e.error().message));
   const base = process.env.URL || "http://localhost:3080";
+  await host.addInitScript(() => {
+    window.hostInputCount = 0;
+    for (const event of ["pointerdown", "keydown", "click"])
+      window.addEventListener(event, () => window.hostInputCount++, true);
+  });
   await host.goto(base + "/game");
   await host.waitForFunction(
     () => document.querySelector("#qr")?.naturalWidth > 0,
@@ -51,18 +56,18 @@ try {
   );
   await phone.evaluate(() => delete DeviceOrientationEvent.requestPermission);
   await phone.click("#touch");
-  await host.click("#phone");
+  const remote = (action) =>
+    phone.click('#remote[data-action="' + action + '"]');
+  await phone.waitForSelector('#remote[data-action="start"]');
+  await phone.screenshot({ path: ".cache/remote-start.png" });
+  await remote("start");
   await host.waitForSelector("#film.steal");
   await host.screenshot({ path: ".cache/intro.png" });
-  await host.click("#resume");
-  await host.click("#go");
+  await remote("skip");
   await host.waitForFunction(
     () => document.querySelector("#time").textContent === "89 dtk",
   );
-  await host.click("#mute");
-  assert.equal(await host.innerText("#mute"), "Senyap");
-  await host.click("#mute");
-  await host.waitForTimeout(600);
+  assert.equal(await host.locator("#lesson, #go").count(), 0);
   await host.screenshot({ path: ".cache/game.png" });
   await phone.screenshot({ path: ".cache/phone.png" });
   await phone.locator("#right").hover();
@@ -96,7 +101,7 @@ try {
         cause: e,
       });
     });
-  await host.click("#resume");
+  await remote("resume");
   await phone.evaluate(() => (window.gamma = -25));
   await host.waitForFunction(
     () => Number(document.querySelector("#meters").dataset.position) < 3,
@@ -110,13 +115,15 @@ try {
   await phone.click("#touch");
   await host.waitForSelector("#resume");
   assert.equal(await host.innerText("#time"), frozen);
-  await host.click("#resume");
+  await remote("resume");
   await host.waitForTimeout(400);
-  await host.click("#pause");
-  await host.click("#home");
+  await remote("pause");
+  await phone.click("#lobbyBtn");
+  await host.waitForSelector("#lobby");
+  assert.equal(await host.evaluate(() => window.hostInputCount), 0);
   await host.click("#keyboard");
   await host.click("#resume");
-  await host.click("#go");
+
   await host.waitForFunction(
     () => document.querySelector("#time").textContent === "89 dtk",
   );

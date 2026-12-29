@@ -6,7 +6,7 @@ Kerjakan fase sesuai urutan. Centang setelah uji pada kolom terakhir lulus dan c
 
 ## Status implementasi F01–F15
 
-Nomor F mengacu ke persyaratan PRD §9. Beberapa fase di bawah juga mencakup pekerjaan lanjutan di luar lima persyaratan ini.
+Nomor F mengacu ke persyaratan PRD §9. Beberapa fase di bawah juga mencakup pekerjaan lanjutan di luar persyaratan ini.
 
 | ID | Bukti pengujian prototipe |
 |---|---|
@@ -65,7 +65,7 @@ Gunakan lintasan uji sederhana sepanjang 300 m untuk menguji aturan akhir sebelu
 | [ ] 13 | Tambahkan tiga hati, bahaya, checkpoint dan pemulihan. | Jatuh sekali mengurangi satu hati dan menambah jarak 6 m. Otto pulih setelah 0,75 detik, kebal 1,25 detik sejak awal pemulihan. Dinding biasa aman. |
 | [ ] 14 | Buat hitung mundur, waktu aktif 90 detik, jeda manual, jeda saat tab tersembunyi dan keputusan finis. | Waktu berjalan saat pemulihan dan berhenti saat jeda. Di 300 m, jarak 3 m menang dan lebih dari 3 m kalah jika masih ada waktu dan hati. Hati nol atau tepat 90 detik mengalahkan finis. |
 | [ ] 15 | Buat layar hasil, skor terbaik sesi, ulangi dan kembali ke lobi. | Menang dengan delapan remah menghasilkan 2.400 poin. Hasil terkunci. Ronde baru mereset seluruh status permainan dan urutan input, tetapi mempertahankan rekor sesi. |
-| [ ] 16 | Buat intro pencurian ikan 4–6 detik, latihan gerak dan remah, serta dua animasi akhir. | Intro dan latihan bisa dilewati. Latihan tidak mengurangi waktu atau hati. Pemain dapat membedakan ikan kembali dan Cicit lolos. |
+| [ ] 16 | Buat intro pencurian ikan 4–6 detik, hitung mundur otomatis, serta dua animasi akhir. | Mulai dan lewati intro dari HP. Hitung mundur dimulai otomatis. Pemain dapat membedakan ikan kembali dan Cicit lolos. |
 
 ## Sprint 4 — Menyelesaikan misi 300 m
 
@@ -109,4 +109,11 @@ Gunakan lintasan uji sederhana sepanjang 300 m untuk menguji aturan akhir sebelu
 - [x] **F14** — Tambahkan efek suara, tombol senyap dan getaran opsional. Uji permainan tanpa dukungan getaran.
 - [ ] **F15** — Tambahkan minimal tiga variasi lintasan berbasis seed. Jalankan kembali validator dan uji rute kemenangan untuk setiap variasi.
 
-Usulan P2 tetap di [PRD §12](PRD-Otto-Run-v0.3.md#12-roadmap-dan-backlog).
+### Peta dan Level 2
+
+- [x] Pemain bisa memulai dan mengendalikan ronde dari HP tanpa menekan tombol di TV. Intro langsung diikuti hitung mundur.
+- [x] Kemenangan di Level 1 membuka pasar. Pilihan level disinkronkan dengan HP. Rekor bintang tersimpan di browser host.
+- [x] Empat variasi Level 2 mencapai finis 360 m dengan tiga bintang dalam simulasi. Uji Chrome mencakup pembukaan level lewat HP, muat ulang host dan penyelesaian pasar dengan keyboard.
+- [ ] Uji kesulitan pasar dan keterbacaan rintangan di TV dengan HP fisik.
+
+Usulan P2 lainnya ada di [PRD §12](PRD-Otto-Run-v0.3.md#12-roadmap-dan-backlog).

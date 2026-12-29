@@ -8,6 +8,12 @@
 
 > Seekor kucing mengejar tikus pencuri ikan gorengnya dari dapur, melewati gang kampung, hingga atap rumah. Pemain memiringkan smartphone untuk berlari ke kiri/kanan dan menekan JUMP untuk melompati rintangan, lalu merebut kembali ikan goreng sebelum tikus mencapai tempat persembunyiannya.
 
+## Perluasan setelah MVP
+
+Spesifikasi ronde 300 m di bawah berlaku untuk Level 1. Alur saat ini mendukung mulai, lewati intro, jeda, lanjut, main lagi, kembali ke lobi dan pemilihan level dari HP. Setelah intro, pemain langsung masuk hitung mundur.
+
+Level 2 **Kekacauan di Pasar** terbuka saat pemain menang di Level 1. Tiga zona sepanjang 120 m mencakup pasar sayur, pasar ikan dan atap kios. Ronde tetap 90 detik dengan checkpoint setiap 30 m. Lihat [aturan bintang, ikan emas dan sarden](README.md#peta-petualangan).
+
 ## 1. Ringkasan produk
 
 | Atribut | Definisi |
@@ -57,7 +63,7 @@ Pada 300 m, Cicit mencapai pintu persembunyian. Bila jarak pengejaran ≤3 m, Ot
 
 ## 3. Experience dan core loop
 
-**Lobby → pairing QR → kalibrasi/keyboard → intro → tutorial singkat → countdown → pengejaran side-scrolling → final/timeout/game over → hasil → ulangi atau lobby.**
+**Lobby → pairing QR → kalibrasi/keyboard → intro → countdown → pengejaran side-scrolling → final/timeout/game over → hasil → ulangi atau lobby.**
 
 Core loop:
 1. Otto berlari ke kanan saat HP dimiringkan ke kanan; tilt kiri untuk kembali atau mengatur posisi lompatan, netral untuk berhenti. Tidak ada auto-run wajib.
@@ -79,7 +85,7 @@ Gaya permainan mengambil prinsip umum platformer klasik: kamera samping, kontrol
 - Solid terrain, platform atas/bawah dengan AABB, platform one-way bila sesuai (mendarat dari atas, boleh lewat dari bawah), celah dan fall boundary. Rintangan di depan dapat dilompati atau dilewati melalui platform alternatif. Tidak ada combat; pendaratan pada obstacle berbahaya tetap penalti.
 - Kamera orthographic mengikuti X secara halus, dengan sedikit follow Y terbatas ketika level bertingkat, look-ahead ke arah tujuan kanan; tidak dikendalikan pemain. Kamera dapat mengikuti saat mundur, tetapi dibatasi pada zona aktif/checkpoint masuk untuk mencegah keluar map.
 - Progres misi s adalah posisi X terjauh valid (high-water mark), dibatasi 0–300 m. Posisi aktual x dapat mundur. Skor jarak, collectible dan progres tidak dapat difarm dengan bolak-balik atau respawn.
-- Tutorial mengajarkan kanan, kiri, berhenti, jump, mendarat dan ambil remah sebelum timer dimulai.
+- Setelah memilih kontrol, pemain bisa memulai permainan dan melewati intro dari HP tanpa klik di TV.
 
 ### 4.2 Sistem pengejaran tikus
 Pisahkan x aktual Otto, progres maksimum s, dan jarak pengejaran g. Gap merupakan abstraksi progres misi, bukan simulasi dua fisika bebas. Cicit dirender di depan Otto pada jalur/platform yang valid, menggunakan animasi interpolasi dan jump waypoint; bila di luar kamera, tampilkan indikator arah serta g. Gap nol sebelum final membuka status siap menangkap; Cicit tetap mengejar pintu persembunyian.
@@ -120,7 +126,7 @@ Otto mulai dengan 3 hati. Hanya kontak dengan hazard yang ditandai atau jatuh me
 - Contoh menang pada 300 m, 8 remah: 600 + 800 + 1.000 = 2.400 poin (kondisi gap tetap wajib).
 
 ### 4.5 Batas waktu dan prioritas keputusan
-Timer 90 detik mulai setelah countdown; tidak termasuk intro, tutorial, pause koneksi. Win pada frame mencapai s=300 jika g≤3, hati>0 dan waktu sebelum deadline. Pada fixed tick: validasi deadline dan hati, selesaikan gerakan/collision/collectible, terapkan penalti dan update gap, lalu evaluasi finish; kekalahan karena hati nol mengalahkan finish. Semua perubahan terminal idempotent. Ronde tidak berlanjut sesudah selesai.
+Timer 90 detik mulai setelah countdown; tidak termasuk intro dan pause koneksi. Win pada frame mencapai s=300 jika g≤3, hati>0 dan waktu sebelum deadline. Pada fixed tick: validasi deadline dan hati, selesaikan gerakan/collision/collectible, terapkan penalti dan update gap, lalu evaluasi finish; kekalahan karena hati nol mengalahkan finish. Semua perubahan terminal idempotent. Ronde tidak berlanjut sesudah selesai.
 
 ## 5. Level design
 
@@ -132,7 +138,7 @@ Kamera samping memperlihatkan platform yang memiliki kedalaman visual, tetapi ru
 | 2. Gang kampung | 100–200 m | 7,5 unit/s | Gerobak, jemuran, pot, pagar, peti | Platform bertingkat, jalur atas/bawah, celah pendek |
 | 3. Atap rumah | 200–300 m | 8,5 unit/s | Genteng, ventilasi, pemandangan kampung | Perubahan elevasi, gap lebih menantang, final |
 
-Waktu transit teoretis di tanah datar pada max speed: 100/6 + 100/7,5 + 100/8,5 ≈41,8 detik, belum termasuk akselerasi, jump, berhenti, platform, recovery dan eksplorasi; target clear aktual 55–85 detik sehingga timer 90 detik perlu dituning melalui playtest. Kecepatan zona ditentukan posisi aktual. Transition zona melalui platform/ramp yang aman; minimal 5 m awal/akhir tiap zona bebas hazard berat. Tutorial terpisah sebelum timer.
+Waktu transit teoretis di tanah datar pada max speed: 100/6 + 100/7,5 + 100/8,5 ≈41,8 detik, belum termasuk akselerasi, jump, berhenti, platform, recovery dan eksplorasi; target clear aktual 55–85 detik sehingga timer 90 detik perlu dituning melalui playtest. Kecepatan zona ditentukan posisi aktual. Transition zona melalui platform/ramp yang aman; minimal 5 m awal/akhir tiap zona bebas hazard berat.
 
 ### 5.1 Desain lintasan yang dapat diselesaikan
 - MVP menggunakan platform/segmen hand-authored dan variasi seed tervalidasi, bukan random obstacle bebas. Seed dapat direproduksi untuk pengujian.
@@ -175,7 +181,7 @@ Status room, prompt izin sensor, indikator tilt/arah, sensitivitas, pilihan touc
 
 ### 7.1 Layar
 1. **Lobby:** judul, ilustrasi Otto/Cicit, QR dan kode room, status koneksi, pilihan keyboard, alamat controller yang dapat diedit, tombol mulai dan fullscreen.
-2. **Intro/tutorial:** pencurian ikan, indikator kontrol kiri/kanan/jump, latihan tanpa penalti. Tombol skip.
+2. **Intro** menampilkan pencurian ikan. Hitung mundur dimulai otomatis setelah intro selesai atau dilewati.
 3. **In-game:** kamera orthographic side-scrolling mengikuti Otto; Cicit terlihat di depan membawa ikan; HUD skor, timer, 3 hati, gap, progres zona. Tanda rute dan sinyal hop, indikator collectible.
 4. **Pause:** teks sebab pause dan status sambung ulang; resume hanya jika input tersedia/ready; tombol keluar.
 5. **Hasil:** animasi ikan kembali atau tikus lolos, score, gap, best session, retry dan lobby.
@@ -279,7 +285,7 @@ Server menolak role salah, sequence lama/duplikat, aksi yang tidak dikenal, payl
 | Kalibrasi | Target ≤5 detik setelah sensor valid |
 | Stabilitas | 10 ronde kontinu tanpa crash, state bocor, duplikasi skor, atau room leak |
 | Privasi | Tidak merekam sensor mentah, lokasi, nama atau identitas; token sesi lokal; koneksi HTTPS |
-| Aksesibilitas | Fallback non-motion, tutorial jelas, kontras, tombol besar, mute jika audio ditambahkan |
+| Aksesibilitas | Fallback non-motion, petunjuk jelas, kontras, tombol besar, mute jika audio ditambahkan |
 | Kompatibilitas | Target Chrome Android dan Safari iOS pada perangkat bersensor yang telah memberi izin; Chrome/Edge desktop WebGL2; catat versi dan perangkat uji |
 | Keamanan | Host/controller role isolation, input validation dan rate limit; LAN privat; belum production anti-cheat/autentikasi |
 | Packaging | Dependency lockfile, build production, source code, panduan mkcert HTTPS, checklist HP/laptop |
@@ -287,7 +293,7 @@ Server menolak role salah, sequence lama/duplikat, aksi yang tidak dikenal, payl
 ## 11. Success metrics (pilot)
 Target usulan yang akan diukur pada pilot, bukan angka hasil pengujian:
 - ≥90% peserta pilot (misal 10 peserta) berhasil pairing dan masuk permainan dengan HP; catat kegagalan izin/TLS.
-- ≥80% memahami tiga aksi inti setelah tutorial (demonstrasikan satu kiri, satu kanan, satu jump).
+- ≥80% memahami tiga aksi inti setelah melihat petunjuk kontrol (demonstrasikan satu kiri, satu kanan, satu jump).
 - ≥60% menang dalam dua percobaan pertama pada mode standar; periksa apakah kesulitan seimbang.
 - ≥70% memilih mencoba ronde kedua secara sukarela.
 - Catat penyebab game over, jumlah reset/rekalibrasi, p95 latency, p95 frame time, dan komentar kenyamanan. Data pilot anonim dengan persetujuan; tidak menyimpan sensor mentah.

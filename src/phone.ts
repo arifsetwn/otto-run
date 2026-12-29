@@ -1,14 +1,16 @@
 import { socket, main, el } from "./main";
 import { Tilt, roll } from "./tilt";
+import { levelChoices, showLevels, rating } from "./adventure";
 export function setup() {
   main.innerHTML = `<section class="phone"><div class="pad">
 <strong>OTTO RUN</strong> · <span id="code"></span>
 <p id="msg">Menghubungkan…</p>
 <div id="options" hidden><button id="sensor">Kalibrasi</button> <button id="touch">Tombol sentuh</button>
 <p id="guide">Pegang HP dalam posisi nyaman dan datar, lalu pilih kalibrasi untuk memakai sensor.</p>
-<label>Sensitivitas <input type="range" id="gain" min=".7" max="1.5" step=".1" value="1"> <output id="value">1×</output></label>
-<p id="live"></p><div class="meter"><i id="marker"></i></div>
-<div class="keys"><button id="left" aria-label="Kiri">◀</button><button id="right" aria-label="Kanan">▶</button><button id="jump" class="gold">LOMPAT</button></div></div>
+<label id="sensitivity">Sensitivitas <input type="range" id="gain" min=".7" max="1.5" step=".1" value="1"> <output id="value">1×</output></label>
+<div id="levels" hidden>${levelChoices()}</div><button id="next" hidden>Ke pasar →</button><p id="live"></p><div id="commands" hidden><button class="gold" id="remote" hidden></button><button id="lobbyBtn" hidden>Lobi</button></div>
+<div class="meter" id="meter" hidden><i id="marker"></i></div>
+<div class="keys" id="keys" hidden><button id="left" aria-label="Kiri">◀</button><button id="right" aria-label="Kanan">▶</button><button id="jump" class="gold">LOMPAT</button></div></div>
 <button id="retry" hidden>Coba lagi</button></div></section>`;
   const params = new URLSearchParams(location.search);
   const msg = (s: string) => (el("msg").textContent = s);
@@ -25,6 +27,40 @@ export function setup() {
   gain.oninput = () => (el("value").textContent = gain.value + "×");
   let samples: number[] = [];
   const held = new Map<number, number>();
+  const menu = new Map([
+    ["lobby", ["start", "▶ Mulai permainan"]],
+    ["intro", ["skip", "Lewati intro"]],
+    ["play", ["pause", "Ⅱ Jeda"]],
+    ["paused", ["resume", "▶ Lanjut"]],
+    ["done", ["retry", "Main lagi"]],
+  ]);
+  let screenName = "";
+  function controls() {
+    const action = menu.get(screenName);
+    const playing = screenName === "play" || screenName === "count";
+    el("keys").hidden = !ready() || !playing;
+    el("sensitivity").hidden = mode === "touch" || playing;
+    el("meter").hidden = mode !== "tilt";
+    el("commands").hidden = !ready() || !action;
+    el("lobbyBtn").hidden = screenName !== "done" && screenName !== "paused";
+    el("remote").hidden = !action;
+    el("remote").className = screenName === "play" ? "" : "gold";
+    el("remote").textContent = action?.[1] ?? "";
+    el("remote").dataset.action = action?.[0] ?? "";
+    el("levels").hidden = !ready() || screenName !== "lobby";
+    el("next").hidden = true;
+    el("live").hidden = !ready() || screenName === "lobby";
+  }
+  function command(action?: string) {
+    if (action && ready() && joined && socket.connected)
+      socket.emit("player:menu", action);
+  }
+  el("levels")
+    .querySelectorAll<HTMLButtonElement>(".stop")
+    .forEach((b, i) => (b.onclick = () => command("level" + (i + 1))));
+  el("next").onclick = () => command("next");
+  el("remote").onclick = () => command(el("remote").dataset.action);
+  el("lobbyBtn").onclick = () => command("home");
   function change(next: string, message: string) {
     generation++;
     axis = 0;
@@ -36,7 +72,7 @@ export function setup() {
     el("sensor").textContent =
       next === "tilt" ? "Kalibrasi ulang" : "Kalibrasi";
     for (const id of ["left", "right"]) el(id).hidden = next !== "touch";
-    el("jump").hidden = !ready();
+    controls();
     if (joined && socket.connected) socket.emit("player:ready", ready());
   }
   function ready() {
@@ -47,17 +83,28 @@ export function setup() {
   let hearts = 3,
     score = 0;
   socket.on("game:state", (p) => {
-    el("live").textContent =
-      p.phase +
-      " · " +
-      "♥".repeat(p.hearts) +
-      " · " +
-      p.gap.toFixed(1) +
-      " m · " +
-      Math.ceil(p.remaining) +
-      " dtk · " +
-      p.score +
-      " poin";
+    if (screenName !== p.screen) {
+      screenName = p.screen;
+      controls();
+    }
+    if (screenName === "lobby") showLevels(el("levels"), p.level, p.stars);
+    el("next").hidden = !ready() || !p.next;
+    el("live").textContent = !["play", "paused", "done"].includes(screenName)
+      ? p.phase
+      : p.phase +
+        " · " +
+        "♥".repeat(p.hearts) +
+        " · " +
+        p.gap.toFixed(1) +
+        " m · " +
+        Math.ceil(p.remaining) +
+        " dtk · " +
+        p.score +
+        " poin" +
+        (screenName === "done"
+          ? " · Rekor " + rating(p.stars[p.level - 1])
+          : "") +
+        (p.boost ? " ⚡ " + p.boost + " dtk" : "");
     if (
       navigator.vibrate &&
       p.phase === "Kejar Cicit" &&
@@ -103,6 +150,7 @@ export function setup() {
   });
   function lost() {
     joined = false;
+    screenName = "";
     el("live").textContent = "";
     round = "";
     el("options").hidden = true;

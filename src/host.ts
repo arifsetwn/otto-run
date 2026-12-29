@@ -1,10 +1,18 @@
 import QRCode from "qrcode";
 import { socket, main, el } from "./main";
-import { dt, names, zone } from "./physics";
+import { dt, names, marketNames } from "./physics";
 import { freshAxis } from "./tilt";
 import { scene } from "./scene";
 import { Mission, better, reasons, type RecordRun } from "./mission";
 import { Sound } from "./sound";
+import {
+  readStars,
+  saveStars,
+  rating,
+  levelChoices,
+  showLevels,
+  titles,
+} from "./adventure";
 export function setup() {
   main.innerHTML = `<section id="lobby">
 <div class="brand"><small>★ &nbsp; PETUALANGAN OTTO &nbsp; ★</small><h1>OTTO<br><em>RUN</em></h1>
@@ -13,14 +21,16 @@ export function setup() {
 <img class="hero" src="/otto.svg" alt="Otto melompat">
 <aside><img id="qr" alt="QR"><div><b id="status">Hubungkan HP</b><p id="code">Membuat room…</p><button id="phone" hidden class="gold">▶ Main dengan HP</button><button id="edit">Alamat LAN</button></div></aside>
 <select id="track" aria-label="Pilih lintasan"><option value="0">Lintasan 1 · Pagi</option><option value="1">Lintasan 2 · Madu</option><option value="2">Lintasan 3 · Sejuk</option><option value="3">Lintasan 4 · Senja</option></select>
+<button id="openMap"></button>
+<dialog id="map"><h2>Peta Petualangan</h2><div class="landscape">${levelChoices()}</div><p id="goal"></p><button id="closeMap">Kembali ke lobi</button></dialog>
 <button id="full" aria-label="Layar penuh">⛶</button></section>
 <section hidden id="play"><div class="hud"><b id="zone"></b><progress max="300" id="progress"></progress><b id="meters"></b><button id="mute">Suara</button><button id="pause" aria-label="Jeda">Ⅱ</button></div>
-<div class="stats"><span id="life"></span><span id="time"></span><span id="score"></span><span id="chase"></span></div>
-<div id="cue" hidden></div><div id="lesson" hidden></div></section>
-<section id="dialog" hidden><div class="pad"><div id="film" hidden><img src="/otto.svg" class="otto"><img src="/cicit.svg" class="mouse"><img src="/fish.svg" class="meal"></div>
+<div class="stats"><span id="life"></span><span id="time"></span><span id="score"></span><span id="chase"></span><span id="power" hidden></span></div>
+<div id="cue" hidden></div></section>
+<section id="dialog" hidden><div class="pad"><div id="film" hidden><img src="/otto.svg" class="otto"><img src="/cicit.svg" class="mouse"><img src="/cicit.svg" class="buddy"><img src="/cicit.svg" class="buddy"><img src="/fish.svg" class="meal"></div>
 <h2 id="reason"></h2><div id="details"></div>
 <div id="mixer" hidden><label>Musik <input type="range" id="music" value="45" min="0" max="100"><output id="musicValue">45%</output></label>
-<label>Efek suara <input type="range" id="fx" value="75" min="0" max="100"><output id="fxValue">75%</output></label></div><button class="gold" id="resume">Lanjut</button> <button id="switch" hidden>Pakai keyboard</button> <button id="home">Lobi</button></div></section>`;
+<label>Efek suara <input type="range" id="fx" value="75" min="0" max="100"><output id="fxValue">75%</output></label></div><button class="gold" id="resume">Lanjut</button> <button id="next" hidden>Ke pasar →</button> <button id="switch" hidden>Pakai keyboard</button> <button id="home">Lobi</button></div></section>`;
   const sound = new Sound();
   for (const channel of ["music", "fx"] as const) {
     const slider = el(channel) as HTMLInputElement;
@@ -31,8 +41,31 @@ export function setup() {
     if (channel === "fx") slider.onchange = () => sound.play("crumb");
   }
   const track = el("track") as HTMLSelectElement;
-  let best: RecordRun | undefined,
-    heartbeat = 0,
+  const records: RecordRun[] = [];
+  const stars = readStars();
+  let level = 1;
+  const map = el("map") as HTMLDialogElement;
+  function selectLevel(n: number) {
+    if (n === 2 && !stars[0]) return;
+    level = n;
+    showLevels(map, n, stars);
+    el("openMap").textContent =
+      "Peta · " + n + " · " + titles[n - 1] + " " + rating(stars[n - 1]);
+    el("goal").textContent =
+      (stars[0] ? "" : "Menangkan level 1 untuk membuka pasar. ") +
+      "★★★  Menang dengan 3 hati dan minimal 12 remah.";
+  }
+  selectLevel(1);
+  el("openMap").onclick = () => map.showModal();
+  el("closeMap").onclick = () => map.close();
+  map.querySelectorAll<HTMLButtonElement>(".stop").forEach(
+    (b, i) =>
+      (b.onclick = () => {
+        selectLevel(i + 1);
+        map.close();
+      }),
+  );
+  let heartbeat = 0,
     grace = 0,
     serial = 0,
     until = 0,
@@ -116,7 +149,24 @@ export function setup() {
     status(ok, ok ? "HP siap" : "Pilih kontrol di HP"),
   );
   socket.on("player:heartbeat", () => (heartbeat = performance.now()));
-  const playing = () => state === "play" || state === "practice";
+  socket.on("player:menu", (action) => {
+    if (!ready) return;
+    if (state === "lobby" && (action === "level1" || action === "level2")) {
+      selectLevel(action === "level1" ? 1 : 2);
+      map.close();
+      return;
+    }
+    if (state === "lobby" && action === "start") return start(true);
+    if (!mobile) return;
+    if (action === "next") return nextLevel();
+    if (state === "intro" && action === "skip") countdown();
+    else if (state === "play" && action === "pause") pause();
+    else if (state === "paused" && action === "resume") resume();
+    else if (state === "done" && action === "retry") start(true, true);
+    else if ((state === "paused" || state === "done") && action === "home")
+      home();
+  });
+  const playing = () => state === "play";
   socket.on("player:axis", (p) => {
     if (mobile && ready && playing() && p.roundId === round) {
       axis = p.axis;
@@ -137,7 +187,7 @@ export function setup() {
   function dialog(title: string, button: string, film = "", detail = "") {
     el("mixer").hidden = state !== "paused";
     el("dialog").hidden = false;
-    el("film").className = film;
+    el("film").className = film + (level === 2 ? " market" : "");
     el("film").hidden = !film;
     el("reason").textContent = title;
     el("resume").textContent = button;
@@ -145,51 +195,49 @@ export function setup() {
     el("resume").hidden = mobile && !ready && state !== "intro";
     el("switch").hidden = true;
     el("home").hidden = state === "intro";
+    el("next").hidden = !(
+      state === "done" &&
+      level === 1 &&
+      run.result === "win"
+    );
   }
   function start(hp: boolean, retry = false) {
     if (hp && !ready) return;
+    map.close();
     sound.unlock();
     sound.stop();
     sound.background(0.6);
     mobile = hp;
     grace = 0;
     cueUntil = 0;
-    run = new Mission(+track.value);
+    run = new Mission(+track.value, level);
     el("lobby").hidden = true;
     el("play").hidden = false;
+    el("film").querySelector<HTMLImageElement>(".meal")!.src =
+      level === 2 ? "/basket.svg" : "/fish.svg";
     el("play").dataset.track = track.value;
     view ??= scene(el("play"));
     view.render(run, 0);
     hud();
-    el("lesson").hidden = el("cue").hidden = true;
+    el("cue").hidden = true;
     if (retry) return countdown();
     state = "intro";
     until = performance.now() + 5000;
     dialog(
-      "Cicit mencuri ikan Otto!",
+      level === 2
+        ? "Cicit dan dua temannya mencuri sekeranjang ikan!"
+        : "Cicit mencuri ikan Otto!",
       "Lewati",
       "steal",
-      "Kejar sampai atap. Dekati Cicit hingga 3 m atau kurang saat finis.",
+      level === 2
+        ? "Kejar mereka sejauh 360 m. Lompati gerobak, ambil sarden, dan injak terpal untuk memantul!"
+        : "Kejar sampai atap. Dekati Cicit hingga 3 m atau kurang saat finis.",
     );
-  }
-  function practice() {
-    last = performance.now();
-    state = "practice";
-    sound.background(0.65);
-    el("dialog").hidden = true;
-    input(true);
-    el("lesson").hidden = false;
-    el("lesson").innerHTML =
-      "<b>Latihan bebas</b> · " +
-      (mobile
-        ? "Miringkan HP atau tekan ◀ ▶ · LOMPAT"
-        : "A / D untuk bergerak · Spasi untuk lompat") +
-      '<br>Ambil bintang remah dan lompat sebelum tanda bahaya. <button id="go" class="gold">Mulai</button>';
   }
   function countdown() {
     input(false);
-    run = new Mission(+track.value);
-    el("dialog").hidden = el("lesson").hidden = el("cue").hidden = true;
+    run = new Mission(+track.value, level);
+    el("dialog").hidden = el("cue").hidden = true;
     state = "count";
     sound.background(0.3);
     until = performance.now() + 3000;
@@ -210,7 +258,7 @@ export function setup() {
     sound.unlock();
     if (prior === "intro") return start(mobile);
     if (prior === "count") return countdown();
-    if (prior === "practice") return practice();
+
     state = "play";
     sound.background(1);
     el("dialog").hidden = true;
@@ -223,19 +271,27 @@ export function setup() {
     sound.stop();
     input(false);
     const record = run.record;
-    if (better(record, best)) best = record;
+    if (better(record, records[level])) records[level] = record;
+    const best = records[level];
+    const unlocked = !stars[0] && level === 1 && record.won;
+    const saved = !record.won || saveStars(stars, level, run.stars);
+    selectLevel(level);
     sound.play(record.won ? "win" : "lose");
     dialog(
       reasons[run.result],
       "Main lagi",
       record.won ? "won" : "lost",
       [
+        rating(run.stars) +
+          (unlocked ? " · Pasar terbuka!" : "") +
+          (saved ? "" : " · Progres hanya di sesi ini"),
         record.score +
           " poin · " +
           Math.floor(run.best) +
           " m · " +
           run.taken.size +
-          " remah",
+          " remah" +
+          (level === 2 ? " · " + run.gold + " ikan emas" : ""),
         run.hearts +
           " hati · " +
           (run.ticks / 60).toFixed(1) +
@@ -249,15 +305,14 @@ export function setup() {
       ].join("\n"),
     );
   }
-  el("home").onclick = () => {
-    if (mobile && socket.connected)
-      socket.emit("game:state", {
-        phase: "Lobi",
-        hearts: 3,
-        score: 0,
-        gap: 18,
-        remaining: 90,
-      });
+  function nextLevel() {
+    if (state !== "done" || level !== 1 || !run.stars || (mobile && !ready))
+      return;
+    selectLevel(2);
+    start(mobile);
+  }
+  el("next").onclick = nextLevel;
+  function home() {
     input(false);
     mobile = false;
     state = "lobby";
@@ -265,12 +320,13 @@ export function setup() {
     grace = 0;
     el("play").hidden = el("dialog").hidden = true;
     el("lobby").hidden = false;
-  };
+  }
+  el("home").onclick = home;
   el("keyboard").onclick = () => start(false);
   el("phone").onclick = () => start(true);
   el("pause").onclick = () => pause();
   el("resume").onclick = () => {
-    if (state === "intro") practice();
+    if (state === "intro") countdown();
     else if (state === "done") start(mobile, true);
     else resume();
   };
@@ -278,9 +334,6 @@ export function setup() {
     mobile = false;
     grace = 0;
     resume();
-  };
-  el("lesson").onclick = (e) => {
-    if ((e.target as HTMLElement).id === "go") countdown();
   };
   el("mute").onclick = () => {
     sound.muted = !sound.muted;
@@ -314,16 +367,19 @@ export function setup() {
     }
   };
   function hud() {
-    el("zone").textContent = names[zone(run.x)];
+    el("zone").textContent = (level === 2 ? marketNames : names)[run.area];
     el("meters").dataset.position = String(run.x);
-    el("meters").textContent = Math.floor(run.best) + " / 300 m";
+    el("meters").textContent = Math.floor(run.best) + " / " + run.limit + " m";
+    el("power").hidden = !run.boost;
+    el("power").textContent = "⚡ " + Math.ceil(run.boost / 60) + " dtk";
+    (el("progress") as HTMLProgressElement).max = run.limit;
     (el("progress") as HTMLProgressElement).value = run.best;
     el("life").textContent =
       "♥".repeat(run.hearts) + "♡".repeat(3 - run.hearts);
     el("score").textContent = run.score + " poin · ★ " + run.taken.size;
     el("time").textContent = Math.ceil(run.remaining) + " dtk";
     el("chase").textContent =
-      (run.best >= 275 ? "Finis · " : "") +
+      (run.best >= run.limit - 25 ? "Finis · " : "") +
       (run.gap <= 3 ? "Siap tangkap! " : "Cicit → ") +
       run.gap.toFixed(1) +
       " m";
@@ -353,7 +409,7 @@ export function setup() {
       lastSqueak = until;
       sound.play("squeak");
     }
-    if (state === "intro" && now >= until) practice();
+    if (state === "intro" && now >= until) countdown();
     if (state === "count") {
       const n = Math.ceil((until - now) / 1000);
       if (n > 0 && previousCount !== n) {
@@ -384,7 +440,9 @@ export function setup() {
         ? freshAxis(axis, now - at)
         : Number(keys.has("KeyD") || keys.has("ArrowRight")) -
           Number(keys.has("KeyA") || keys.has("ArrowLeft"));
-      const practiceMode = state === "practice";
+
+      const oldGold = run.gold,
+        oldBoost = run.boost;
       const oldBest = run.best,
         oldFalls = run.falls,
         oldTime = Math.ceil(run.remaining);
@@ -394,7 +452,7 @@ export function setup() {
       const ticks = Math.floor(acc / dt);
       acc -= ticks * dt;
       // Bound physics catch-up on a slow frame without extending the deadline.
-      if (!practiceMode && ticks > 6) run.advanceClock(ticks - 6);
+      if (ticks > 6) run.advanceClock(ticks - 6);
       for (let i = 0; i < Math.min(6, ticks) && !run.result; i++) {
         const before = run.vy,
           wasAirborne = !run.ground;
@@ -402,12 +460,6 @@ export function setup() {
         if (run.vy > 7 && before <= 0) sound.play("jump");
         if (wasAirborne && run.ground && !run.recovery && before < -2)
           sound.play("land");
-        if (practiceMode) {
-          run.ticks = 0;
-          run.idle = 0;
-          run.gap = 18;
-          if (run.x >= 14) run = new Mission(+track.value);
-        }
       }
       if (oldHearts > run.hearts) {
         sound.play(run.falls > oldFalls ? "fall" : "hit");
@@ -417,10 +469,20 @@ export function setup() {
         sound.play("crumb");
         cue("+100 · −2 m");
       }
-      if (!practiceMode && !run.result) {
+      if (run.gold > oldGold) {
+        sound.play("zone");
+        cue("Ikan emas +500");
+      }
+      if (run.boost > oldBoost) {
+        sound.play("go");
+        cue("Sarden! Kebal 5 detik");
+      }
+      if (!run.result) {
         const seconds = Math.ceil(run.remaining);
-        if (oldBest < 275 && run.best >= 275) sound.play("final");
-        else if (zone(run.best) !== zone(oldBest)) sound.play("zone");
+        if (oldBest < run.limit - 25 && run.best >= run.limit - 25)
+          sound.play("final");
+        else if (run.areaAt(run.best) !== run.areaAt(oldBest))
+          sound.play("zone");
         else if (seconds < oldTime && seconds <= 5) sound.play("warning");
       }
       view!.render(run, delta);
@@ -430,21 +492,28 @@ export function setup() {
     requestAnimationFrame(frame);
   }
   setInterval(() => {
-    if (!socket.connected) return;
-    if (!mobile) {
-      return;
-    }
+    if (!socket.connected || !ready) return;
+    const screen = state === "lobby" || mobile ? state : "keyboard";
     const phase =
-      state === "play"
-        ? "Kejar Cicit"
-        : state === "practice"
-          ? "Latihan"
-          : state === "paused"
-            ? "Jeda"
-            : state === "done" && run.result
-              ? reasons[run.result]
-              : "Bersiap";
+      screen === "keyboard"
+        ? "Keyboard aktif"
+        : screen === "lobby"
+          ? "Lobi"
+          : screen === "play"
+            ? "Kejar Cicit"
+            : screen === "paused"
+              ? "Jeda"
+              : screen === "intro"
+                ? "Intro"
+                : screen === "done" && run.result
+                  ? reasons[run.result]
+                  : "Bersiap";
     socket.emit("game:state", {
+      screen,
+      level,
+      stars,
+      next: state === "done" && level === 1 && run.result === "win",
+      boost: Math.ceil(run.boost / 60),
       phase,
       hearts: run.hearts,
       gap: run.gap,

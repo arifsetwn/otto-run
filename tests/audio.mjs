@@ -60,7 +60,7 @@ try {
     () => window.audioStats.loops === 1 && window.peak() > 0.001,
   );
   await page.click("#resume");
-  await page.click("#go");
+
   await page.waitForFunction(
     () => document.querySelector("#time").textContent === "89 dtk",
   );
